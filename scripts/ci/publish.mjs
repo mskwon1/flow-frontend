@@ -41,6 +41,28 @@ for (const item of plan) {
   }
 }
 
+if (kind === 'train' && published.length) {
+  // 작업자가 소비처를 트레인 tag 로 바꿔도 되는 시점을 자기 PR 에서 알 수 있게 한다.
+  const byPr = new Map();
+  for (const item of published) for (const n of item.prs ?? []) byPr.set(n, [...(byPr.get(n) ?? []), item]);
+  for (const [n, items] of byPr) {
+    const marker = `<!-- train-publish:${meta.head} -->`;
+    const bodies = trySh(`gh api --paginate repos/${process.env.GITHUB_REPOSITORY}/issues/${n}/comments --jq '.[].body'`) ?? '';
+    if (bodies.includes(marker)) continue;
+    const body = [
+      marker,
+      `이 PR 이 들어간 트레인 prerelease 가 나왔다(\`${meta.branch}\` ${meta.head.slice(0, 7)}). 소비처 트레인에는 아래 dist-tag 를 적는다.`,
+      '',
+      '| 패키지 | 버전 | 소비처 package.json |',
+      '| --- | --- | --- |',
+      ...items.map((x) => `| ${x.name} | \`${x.version}\` | \`"${x.name}": "${x.tag}"\` |`),
+    ].join('\n');
+    fs.writeFileSync(path.join(OUT, `comment-${n}.md`), body);
+    sh(`gh pr comment ${n} --repo ${process.env.GITHUB_REPOSITORY} --body-file ${path.join(OUT, `comment-${n}.md`)}`);
+    note(`PR #${n} 에 알림: ${items.map((x) => x.version).join(', ')}`);
+  }
+}
+
 if (kind === 'snapshot' && published.length) {
   const body = [
     `snapshot publish (${meta.head.slice(0, 7)})`,

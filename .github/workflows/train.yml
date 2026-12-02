@@ -9,7 +9,7 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    permissions: { contents: read, packages: write }
+    permissions: { contents: read, packages: write, pull-requests: write }
     outputs: { published: "${{ steps.pub.outputs.published }}" }
     steps:
       - uses: actions/checkout@v4
@@ -20,10 +20,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
         env: { NODE_AUTH_TOKEN: "${{ github.token }}" }
       - run: node scripts/ci/prepare.mjs train
-        env: { NODE_AUTH_TOKEN: "${{ github.token }}", BRANCH: "${{ github.ref_name }}" }
+        env: { NODE_AUTH_TOKEN: "${{ github.token }}", GH_TOKEN: "${{ github.token }}", BRANCH: "${{ github.ref_name }}" }
       - id: pub
         run: node scripts/ci/publish.mjs train
-        env: { NODE_AUTH_TOKEN: "${{ github.token }}" }
+        env: { NODE_AUTH_TOKEN: "${{ github.token }}", GH_TOKEN: "${{ github.token }}" }
   bump:
     needs: publish
     if: needs.publish.outputs.published != '0'

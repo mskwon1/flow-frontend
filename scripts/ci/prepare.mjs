@@ -27,6 +27,21 @@ if (kind === 'snapshot') {
   }
 }
 
+/** base..head 에 트레인 브랜치로 머지된 PR 중 dir 아래 파일을 바꾼 PR 번호. merge·squash·rebase 모두 PR API 로 찾는다. */
+function trainPrsIn(base, branch, dir) {
+  const commits = (trySh(`git rev-list --first-parent ${base}..${head}`) ?? '').split('\n').filter(Boolean);
+  const touched = new Map();
+  for (const c of commits) {
+    const out = trySh(`gh api repos/${REPO}/commits/${c}/pulls --jq '[.[] | select(.merged_at != null and .base.ref == "${branch}") | .number]'`);
+    for (const n of out ? JSON.parse(out) : []) {
+      if (touched.has(n)) continue;
+      const files = trySh(`gh api --paginate repos/${REPO}/pulls/${n}/files --jq '.[].filename'`) ?? '';
+      touched.set(n, files.split('\n').some((f) => f.startsWith(`${dir}/`)));
+    }
+  }
+  return [...touched].filter(([, t]) => t).map(([n]) => n).sort((a, b) => a - b);
+}
+
 if (kind === 'train') {
   const branch = process.env.BRANCH;
   const slug = trainSlug(branch);
@@ -45,8 +60,9 @@ if (kind === 'train') {
       why = `현재 ${slug} = ${cur} (${curCommit.slice(0, 7)})`;
     }
     if (changed(base, head, p.dir)) {
-      plan.push({ name: p.name, short: p.short, dir: p.dir, version: `0.0.0-${slug}-${sha7}`, tag: slug });
-      note(`${p.name}: 바뀜, 기준 ${why}`);
+      const prs = trainPrsIn(base, branch, p.dir);
+      plan.push({ name: p.name, short: p.short, dir: p.dir, version: `0.0.0-${slug}-${sha7}`, tag: slug, prs });
+      note(`${p.name}: 바뀜, 기준 ${why}, 이번에 들어간 PR: ${prs.map((n) => `#${n}`).join(', ') || '없음'}`);
     } else {
       note(`${p.name}: 바뀌지 않음, 기준 ${why}`);
       // 이 트레인에 prerelease 가 있으면 함께 publish 하는 패키지의 peer 가 정식 latest 가 아니라 그것을 가리키게 한다.
