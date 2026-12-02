@@ -15,6 +15,7 @@ const sha7 = head.slice(0, 7);
 const pkgs = listPackages();
 const plan = [];
 const meta = { kind, head };
+const others = {};
 
 if (kind === 'snapshot') {
   const n = process.env.PR_NUMBER;
@@ -48,6 +49,8 @@ if (kind === 'train') {
       note(`${p.name}: 바뀜, 기준 ${why}`);
     } else {
       note(`${p.name}: 바뀌지 않음, 기준 ${why}`);
+      // 이 트레인에 prerelease 가 있으면 함께 publish 하는 패키지의 peer 가 정식 latest 가 아니라 그것을 가리키게 한다.
+      if (base === curCommit) others[p.name] = cur;
     }
   }
 }
@@ -122,7 +125,7 @@ if (kind === 'release') {
   }
 }
 
-setVersions(plan, head);
+setVersions(plan, head, others);
 fs.rmSync(OUT, { recursive: true, force: true });
 for (const item of plan) {
   sh(`pnpm --filter ${item.name} run build`);

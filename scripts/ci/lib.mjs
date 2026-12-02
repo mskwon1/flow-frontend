@@ -122,7 +122,8 @@ export function bumpPatch(v) {
  * publish 직전 작업 사본의 version 을 맞춘다. 레포의 workspace:* 는 그대로 두고,
  * pnpm pack 이 게시본에서 workspace:* 를 이 값으로 바꿔 쓴다.
  */
-export function setVersions(plan, commit) {
+/** others 는 이번에 publish 하지 않는 패키지의 버전이다. 없으면 latest 를 쓴다. workspace protocol 치환이 이 값을 쓴다. */
+export function setVersions(plan, commit, others = {}) {
   for (const p of listPackages()) {
     const item = plan.find((x) => x.name === p.name);
     const json = JSON.parse(fs.readFileSync(p.file, 'utf8'));
@@ -131,8 +132,8 @@ export function setVersions(plan, commit) {
       json.gitHead = commit;
       json.ciCommit = commit;
     } else {
-      const latest = distTags(p.name).latest;
-      if (latest) json.version = latest;
+      const v = others[p.name] ?? distTags(p.name).latest;
+      if (v) json.version = v;
     }
     fs.writeFileSync(p.file, `${JSON.stringify(json, null, 2)}\n`);
   }
