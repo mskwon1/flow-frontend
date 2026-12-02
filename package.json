@@ -1,0 +1,8 @@
+{
+  "name": "flow-frontend",
+  "private": true,
+  "packageManager": "pnpm@10.17.1",
+  "scripts": {
+    "build": "pnpm -r run build"
+  }
+}

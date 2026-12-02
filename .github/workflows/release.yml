@@ -1,0 +1,33 @@
+name: release
+on:
+  push:
+    branches: [main]
+concurrency:
+  group: release
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions: { contents: write, packages: write }
+    outputs: { published: "${{ steps.pub.outputs.published }}" }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: pnpm install --frozen-lockfile
+        env: { NODE_AUTH_TOKEN: "${{ github.token }}" }
+      - run: node scripts/ci/prepare.mjs release
+        env: { NODE_AUTH_TOKEN: "${{ github.token }}" }
+      - id: pub
+        run: |
+          git config user.name "release-ci"; git config user.email "release-ci@users.noreply.github.com"
+          node scripts/ci/publish.mjs release
+        env: { NODE_AUTH_TOKEN: "${{ github.token }}" }
+  bump:
+    needs: publish
+    if: needs.publish.outputs.published != '0'
+    permissions: { contents: read, packages: read, pull-requests: read }
+    uses: ./.github/workflows/bump.yml
+    secrets: inherit

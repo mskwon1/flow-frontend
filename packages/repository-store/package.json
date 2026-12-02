@@ -1,0 +1,12 @@
+{
+  "name": "@mskwon1/flow-repository-store",
+  "version": "0.2.51",
+  "type": "module",
+  "main": "dist/index.js",
+  "files": ["dist"],
+  "scripts": { "build": "node ../../scripts/build-pkg.mjs" },
+  "publishConfig": { "registry": "https://npm.pkg.github.com" },
+  "repository": { "type": "git", "url": "https://github.com/mskwon1/flow-frontend.git", "directory": "packages/repository-store" },
+  "peerDependencies": { "@mskwon1/flow-api-client": ">=1.0.0" },
+  "devDependencies": { "@mskwon1/flow-api-client": "workspace:*" }
+}

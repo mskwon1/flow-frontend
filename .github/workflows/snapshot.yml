@@ -1,0 +1,50 @@
+name: publish-snapshot
+on:
+  issue_comment:
+    types: [created]
+concurrency:
+  group: snapshot-${{ github.event.issue.number }}
+  cancel-in-progress: false
+jobs:
+  build:
+    # PR head 코드를 빌드하는 잡에는 publish 권한을 주지 않는다.
+    if: >-
+      github.event.issue.pull_request &&
+      startsWith(github.event.comment.body, '/publish-snapshot') &&
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)
+    runs-on: ubuntu-latest
+    permissions: { contents: read, packages: read, pull-requests: read }
+    steps:
+      - id: pr
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh api repos/${{ github.repository }}/pulls/${{ github.event.issue.number }} \
+            --jq '"head=\(.head.sha)\nbase=\(.base.sha)"' >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with: { ref: "${{ steps.pr.outputs.head }}", fetch-depth: 0 }
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: pnpm install --frozen-lockfile
+        env: { NODE_AUTH_TOKEN: "${{ github.token }}" }
+      - run: node scripts/ci/prepare.mjs snapshot
+        env:
+          NODE_AUTH_TOKEN: "${{ github.token }}"
+          PR_NUMBER: "${{ github.event.issue.number }}"
+          BASE_SHA: "${{ steps.pr.outputs.base }}"
+      - uses: actions/upload-artifact@v4
+        with: { name: tarballs, path: out/ }
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions: { contents: read, packages: write, pull-requests: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { name: tarballs, path: out/ }
+      - run: node scripts/ci/publish.mjs snapshot
+        env:
+          NODE_AUTH_TOKEN: "${{ github.token }}"
+          GH_TOKEN: "${{ github.token }}"

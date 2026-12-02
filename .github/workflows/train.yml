@@ -1,0 +1,32 @@
+name: train-prerelease
+on:
+  push:
+    branches: ['bus/**', 'taxi/**']
+    paths: ['packages/**']
+concurrency:
+  group: train-${{ github.ref_name }}
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions: { contents: read, packages: write }
+    outputs: { published: "${{ steps.pub.outputs.published }}" }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: pnpm install --frozen-lockfile
+        env: { NODE_AUTH_TOKEN: "${{ github.token }}" }
+      - run: node scripts/ci/prepare.mjs train
+        env: { NODE_AUTH_TOKEN: "${{ github.token }}", BRANCH: "${{ github.ref_name }}" }
+      - id: pub
+        run: node scripts/ci/publish.mjs train
+        env: { NODE_AUTH_TOKEN: "${{ github.token }}" }
+  bump:
+    needs: publish
+    if: needs.publish.outputs.published != '0'
+    permissions: { contents: read, packages: read, pull-requests: read }
+    uses: ./.github/workflows/bump.yml
+    secrets: inherit

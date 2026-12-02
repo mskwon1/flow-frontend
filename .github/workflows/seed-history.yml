@@ -1,0 +1,25 @@
+name: seed-history
+# 시나리오 출발 상태를 만들려고 소비처가 쓰는 옛 정식 버전을 한 번만 낸다. latest 는 건드리지 않는다.
+on: workflow_dispatch
+permissions: { contents: read, packages: write }
+jobs:
+  seed:
+    runs-on: ubuntu-latest
+    env: { NODE_AUTH_TOKEN: "${{ github.token }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: pnpm install --frozen-lockfile
+      - run: |
+          set -eu
+          seed() {
+            node -e "const f='packages/$1/package.json',j=JSON.parse(require('fs').readFileSync(f));j.version='$2';require('fs').writeFileSync(f,JSON.stringify(j,null,2)+'\n')"
+            (cd packages/$1 && pnpm run build && pnpm pack --pack-destination ../../out >/dev/null)
+            npm publish "$PWD/out/$(ls out | grep -- "-$2.tgz")" --tag history
+            echo "- $1 $2 (tag history)" >> "$GITHUB_STEP_SUMMARY"
+          }
+          seed api-client 1.1.20
+          seed api-client 1.1.24
+          seed repository-store 0.2.47
