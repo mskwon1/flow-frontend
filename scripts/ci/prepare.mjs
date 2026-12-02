@@ -52,6 +52,44 @@ if (kind === 'train') {
   }
 }
 
+const prOfCommit = new Map();
+/** 이 커밋을 main 에 넣은 PR. merge commit·squash·rebase 어느 방식이든 API 가 찾아 준다. */
+function mainPrOf(sha) {
+  if (!prOfCommit.has(sha)) {
+    const out = trySh(`gh api repos/${REPO}/commits/${sha}/pulls --jq '[.[] | select(.merged_at != null and .base.ref == "main") | {number, head: .head.ref, headSha: .head.sha}]'`);
+    prOfCommit.set(sha, out ? (JSON.parse(out)[0] ?? null) : null);
+  }
+  return prOfCommit.get(sha);
+}
+
+/** from..to 의 first-parent 커밋을 PR 로 묶어, 이 패키지 경로를 바꾼 트레인 PR 을 돌려준다. */
+function trainsIn(from, to, dir) {
+  const commits = (trySh(`git rev-list --first-parent --reverse ${from}..${to}`) ?? '').split('\n').filter(Boolean);
+  const groups = new Map();
+  for (const c of commits) {
+    const pr = mainPrOf(c);
+    let branch = pr?.head;
+    let trainHead = pr?.headSha;
+    if (!pr) {
+      // API 로 못 찾으면 merge commit 제목으로 찾는다.
+      const m = sh(`git log -1 --format=%s ${c}`).match(/from [^/\s]+\/(\S+)/);
+      if (!m || !ok(`git rev-parse -q --verify ${c}^2`)) continue;
+      branch = m[1];
+      trainHead = sh(`git rev-parse ${c}^2`);
+    }
+    if (!trainSlug(branch)) continue;
+    const key = pr ? `pr${pr.number}` : c;
+    const g = groups.get(key) ?? { branch, slug: trainSlug(branch), trainHead, first: c, via: pr ? `PR #${pr.number}` : '커밋 제목' };
+    g.last = c;
+    groups.set(key, g);
+    // squash·rebase 면 트레인 HEAD 커밋이 main 에 없으므로 PR ref 로 받아 둔다.
+    if (pr && !ok(`git cat-file -e ${trainHead}^{commit}`)) trySh(`git fetch -q origin refs/pull/${pr.number}/head`);
+  }
+  return [...groups.values()]
+    .filter((g) => changed(`${g.first}^1`, g.last, dir))
+    .map(({ branch, slug, trainHead, via }) => ({ branch, slug, trainHead, via }));
+}
+
 if (kind === 'release') {
   const headTags = (trySh('git tag --points-at HEAD') ?? '').split('\n').filter(Boolean);
   for (const p of pkgs) {
@@ -78,22 +116,9 @@ if (kind === 'release') {
     const top = maxFormal([...versions(p.name), last.split('@')[1]]);
     const next = bumpPatch(top);
     // 이 범위에 머지된 트레인을 모두 찾는다(push 이벤트 하나가 아니라 범위로 판단).
-    const trains = (trySh(`git log --first-parent --merges --format=%H%x09%s ${lastCommit}..${head}`) ?? '')
-      .split('\n')
-      .filter(Boolean)
-      .map((l) => {
-        const [h, s] = l.split('\t');
-        const m = s.match(/from [^/\s]+\/(\S+)/);
-        const br = m?.[1];
-        if (!br || !trainSlug(br)) return null;
-        const trainHead = sh(`git rev-parse ${h}^2`);
-        // 이 패키지를 실제로 바꾼 트레인만 기록한다.
-        if (!changed(`${h}^1`, h, p.dir)) return null;
-        return { branch: br, slug: trainSlug(br), trainHead };
-      })
-      .filter(Boolean);
+    const trains = trainsIn(lastCommit, head, p.dir);
     plan.push({ name: p.name, short: p.short, dir: p.dir, version: next, tag: 'latest', lastTag: last, trains });
-    note(`${p.name}: ${last} 이후 바뀜 → ${next}, 범위 안 트레인: ${trains.map((t) => t.slug).join(', ') || '없음'}`);
+    note(`${p.name}: ${last} 이후 바뀜 → ${next}, 범위 안 트레인: ${trains.map((t) => `${t.slug}(${t.via})`).join(', ') || '없음'}`);
   }
 }
 
