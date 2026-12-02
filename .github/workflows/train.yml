@@ -10,7 +10,7 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     permissions: { contents: read, packages: write, pull-requests: write }
-    outputs: { published: "${{ steps.pub.outputs.published }}" }
+    outputs: { published: "${{ steps.pub.outputs.published }}", names: "${{ steps.pub.outputs.names }}" }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -24,6 +24,20 @@ jobs:
       - id: pub
         run: node scripts/ci/publish.mjs train
         env: { NODE_AUTH_TOKEN: "${{ github.token }}", GH_TOKEN: "${{ github.token }}" }
+  recheck:
+    needs: publish
+    if: needs.publish.outputs.published != '0'
+    runs-on: ubuntu-latest
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node scripts/ci/recheck.mjs
+        env:
+          BOT_TOKEN: "${{ secrets.BOT_TOKEN }}"
+          BRANCH: "${{ github.ref_name }}"
+          PUBLISHED: "${{ needs.publish.outputs.names }}"
   bump:
     needs: publish
     if: needs.publish.outputs.published != '0'

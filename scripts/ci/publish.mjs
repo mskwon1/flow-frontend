@@ -75,5 +75,5 @@ if (kind === 'snapshot' && published.length) {
   sh(`gh pr comment ${meta.pr} --repo ${process.env.GITHUB_REPOSITORY} --body-file ${path.join(OUT, 'comment.md')}`);
 }
 
-if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `published=${published.length}\n`);
+if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `published=${published.length}\nnames=${JSON.stringify(published.map((x) => x.name))}\n`);
 flushSummary(`publish ${kind}`);
