@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {
   bumpPatch, changed, cmpSemver, commitOf, distTags, flushSummary, isAncestor, listPackages, maxFormal,
-  note, ok, pack, parseSemver, publishTimes, setVersions, sh, trainSlug, trySh, versions,
+  note, ok, pack, parseSemver, publishTimes, REPO, setVersions, sh, trainSlug, trySh, versions,
 } from './lib.mjs';
 
 const kind = process.argv[2];
