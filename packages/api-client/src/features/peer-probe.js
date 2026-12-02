@@ -1,1 +1,1 @@
-export const PEER_PROBE = { api: 'v1' };
+export const PEER_PROBE = { api: 'v2' };
