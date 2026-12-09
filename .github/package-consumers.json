@@ -1,5 +1,5 @@
 [
-  { "repo": "mskwon1/flow-consumer-admin", "dir": "." },
-  { "repo": "mskwon1/flow-consumer-form", "dir": "." },
-  { "repo": "mskwon1/flow-consumer-messenger", "dir": "." }
+  { "repo": "mskwon1/flow-consumer-admin", "dir": ".", "pm": "pnpm@8.15.9" },
+  { "repo": "mskwon1/flow-consumer-form", "dir": ".", "pm": "pnpm@10.17.1" },
+  { "repo": "mskwon1/flow-consumer-messenger", "dir": ".", "pm": "pnpm@10.17.1" }
 ]

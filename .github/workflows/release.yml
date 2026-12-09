@@ -25,9 +25,3 @@ jobs:
           git config user.name "release-ci"; git config user.email "release-ci@users.noreply.github.com"
           node scripts/ci/publish.mjs release
         env: { NODE_AUTH_TOKEN: "${{ github.token }}", GH_TOKEN: "${{ github.token }}" }
-  bump:
-    needs: publish
-    if: needs.publish.outputs.published != '0'
-    permissions: { contents: read, packages: read, pull-requests: read }
-    uses: ./.github/workflows/bump.yml
-    secrets: inherit

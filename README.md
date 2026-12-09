@@ -17,6 +17,6 @@
 | 트레인 브랜치(`bus/2026.12.09` 등)에 머지 | `0.0.0-<트레인>-<yyyymmdd>-<sha7>` | `bus-20261209` 등 | `train.yml` |
 | `main` 에 머지 | patch +1 | `latest`, 대응 트레인에 `<트레인>-release` | `release.yml` |
 
-PR·트레인·정식 모두 바뀐 경로의 패키지만 낸다. 정식 publish 뒤 `bump.yml`(bump bot)이 소비처 트레인 브랜치에 트레인 tag 를 정식 번호로 바꾸는 PR 을 연다.
+PR·트레인·정식 모두 바뀐 경로의 패키지만 낸다. 트레인·정식 publish 뒤와 매시간 `bump.yml`(bump bot)이 소비처 트레인 브랜치의 트레인 prerelease 줄을 정확한 최신 prerelease 나 정식 번호로 바꾸는 PR 을 열고 자동 머지를 켠다.
 
 `seed-history.yml` 은 시나리오 출발 상태(소비처가 쓰는 옛 정식 버전)를 만들려고 한 번 돌린 것이다.

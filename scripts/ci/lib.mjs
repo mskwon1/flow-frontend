@@ -1,5 +1,6 @@
 import { execSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 export const SCOPE = '@mskwon1/';
@@ -156,4 +157,33 @@ export function publishTarball(tgz, tag) {
     if (/cannot publish over|409|already exists|previously published/i.test(msg)) return 'exists';
     throw new Error(msg);
   }
+}
+
+/**
+ * 레지스트리의 두 버전 tarball 내용이 같은지 본다. package.json 의 version·gitHead·ciCommit 과
+ * 같은 scope 패키지를 가리키는 의존성 범위 값은 버전 때문에 달라지므로 비교에서 뺀다(키는 비교한다).
+ * npm 이 이 레포의 .npmrc 로 인증하도록 현재 디렉터리에서 pack 한다. 받지 못하면 null.
+ */
+export function sameTarball(name, a, b) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'distcmp-'));
+  const dirs = [];
+  for (const [i, v] of [a, b].entries()) {
+    const d = path.join(root, String(i));
+    fs.mkdirSync(d);
+    if (trySh(`npm pack ${name}@${v} --pack-destination ${d}`) === null) return null;
+    const tgz = fs.readdirSync(d).find((f) => f.endsWith('.tgz'));
+    sh(`tar xzf ${tgz}`, { cwd: d });
+    dirs.push(path.join(d, 'package'));
+  }
+  const norm = (dir) => {
+    const j = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'));
+    delete j.version;
+    delete j.gitHead;
+    delete j.ciCommit;
+    for (const k of ['dependencies', 'peerDependencies', 'optionalDependencies', 'devDependencies']) {
+      for (const n of Object.keys(j[k] ?? {})) if (n.startsWith(SCOPE)) j[k][n] = '<scope 버전>';
+    }
+    return JSON.stringify(j);
+  };
+  return norm(dirs[0]) === norm(dirs[1]) && ok(`diff -r -x package.json ${dirs[0]} ${dirs[1]}`);
 }

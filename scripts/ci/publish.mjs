@@ -42,7 +42,7 @@ for (const item of plan) {
 }
 
 if (kind === 'train' && published.length) {
-  // 작업자가 소비처를 트레인 tag 로 바꿔도 되는 시점을 자기 PR 에서 알 수 있게 한다.
+  // 내 변경이 들어간 정확한 prerelease 를 작업자가 자기 PR 에서 알 수 있게 한다.
   const byPr = new Map();
   for (const item of published) for (const n of item.prs ?? []) byPr.set(n, [...(byPr.get(n) ?? []), item]);
   for (const [n, items] of byPr) {
@@ -51,11 +51,14 @@ if (kind === 'train' && published.length) {
     if (bodies.includes(marker)) continue;
     const body = [
       marker,
-      `이 PR 이 들어간 트레인 prerelease 가 나왔다(\`${meta.branch}\` ${meta.head.slice(0, 7)}). 소비처 트레인에는 아래 dist-tag 를 적는다.`,
+      `이 PR 이 들어간 트레인 prerelease 가 나왔다(\`${meta.branch}\` ${meta.head.slice(0, 7)}).`,
       '',
-      '| 패키지 | 버전 | 소비처 package.json |',
+      '| 패키지 | 정확한 버전 | 소비처 package.json |',
       '| --- | --- | --- |',
-      ...items.map((x) => `| ${x.name} | \`${x.version}\` | \`"${x.name}": "${x.tag}"\` |`),
+      ...items.map((x) => `| ${x.name} | \`${x.version}\` | \`"${x.name}": "${x.version}"\` |`),
+      '',
+      `- 소비처 \`${meta.branch}\` 가 이 패키지를 이미 트레인 prerelease 로 쓰고 있으면: bot 이 이 정확한 버전으로 PR 을 열고, 검사가 통과하면 자동 머지한다. 소비처 feature 는 그 뒤 트레인을 merge 한다.`,
+      `- 아직 정식 번호로 쓰고 있으면(이 트레인에서 처음 쓰면): 소비처 PR 에 위 정확한 버전을 직접 적고 lockfile 을 \`--lockfile-only\` 로 다시 만들어 채택한다. 그 뒤로는 bot 이 따라 올린다.`,
     ].join('\n');
     fs.writeFileSync(path.join(OUT, `comment-${n}.md`), body);
     sh(`gh pr comment ${n} --repo ${process.env.GITHUB_REPOSITORY} --body-file ${path.join(OUT, `comment-${n}.md`)}`);
